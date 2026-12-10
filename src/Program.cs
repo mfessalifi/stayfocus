@@ -109,8 +109,9 @@ namespace StayFocus
         readonly System.Windows.Forms.Timer saveTimer;
         readonly System.Windows.Forms.Timer clock;
         readonly ToolStripMenuItem[] themeItems = new ToolStripMenuItem[ThemeNames.Length];
-        ToolStripMenuItem newItem, toggleItem, backlogItem, searchItem, trashItem, startupItem, captureItem;
+        ToolStripMenuItem newItem, toggleItem, backlogItem, searchItem, trashItem, listItem, startupItem, captureItem;
         BacklogForm backlog;
+        NotesListForm list;
         SearchForm search;
         NoteForm lastActive;
         NoteForm balloonNote; // the note a click on the reminder balloon opens
@@ -119,6 +120,7 @@ namespace StayFocus
         bool saveFailed;
         bool dialogOpen;
         bool trashHintShown;
+        bool listHintShown;
 
         public bool Exiting { get; private set; }
 
@@ -142,6 +144,7 @@ namespace StayFocus
         {
             data.HideFromCapture = hide;
             foreach (NoteForm note in notes) note.CaptureSettingChanged();
+            if (list != null) list.CaptureSettingChanged();
             if (backlog != null) Ui.ApplyCapturePrivacy(backlog, hide);
             SaveNow();
         }
@@ -174,16 +177,24 @@ namespace StayFocus
             {
                 NoteData welcome = CreateNoteData(null);
                 welcome.Text = "Welcome to StayFocus Notes!\r\n\r\n"
-                    + data.ToggleHotkey + "\r\n   show / hide all notes\r\n"
+                    + data.ToggleHotkey + "\r\n   show / hide your notes\r\n"
                     + data.NewNoteHotkey + "\r\n   new note\r\n"
                     + data.BacklogHotkey + "\r\n   backlog board\r\n"
                     + data.SearchHotkey + "\r\n   search your notes\r\n\r\n"
-                    + "Drag the top bar to move me. Everything is saved automatically.";
-                welcome.H = Ui.S(330);
+                    + "Drag the top bar to move me. Everything is saved automatically.\r\n\r\n"
+                    + "Every note is in the notes list: click a line to open a note. The x on a note closes it.";
+                welcome.H = Ui.S(420);
+                welcome.Open = true; // so there is something to read on the first start
                 data.Notes.Add(welcome);
                 notes.Add(new NoteForm(this, welcome));
                 data.NotesVisible = true;
             }
+
+            // Up to version 1.1 every note that was not archived sat on the desktop. Say once where they are now.
+            string desktopRuleNotice = !firstRun && !data.DesktopRuleShown && notes.Count > 0
+                ? "Your notes are now in the notes list on the desktop. Click a line to open a note; the x on a note closes it."
+                : null;
+            data.DesktopRuleShown = true;
 
             if (PurgeTrash()) SaveNow();
             string failedHotkey = RegisterHotkeys();
@@ -206,6 +217,8 @@ namespace StayFocus
                 tray.ShowBalloonTip(8000, AppName, failedHotkey + " is already used by another app. Right-click the tray icon and choose Shortcuts to pick another.", ToolTipIcon.Warning);
             else if (firstRun)
                 tray.ShowBalloonTip(5000, AppName, "Running in the tray. Press " + data.ToggleHotkey + " to show or hide your notes.", ToolTipIcon.Info);
+            else if (desktopRuleNotice != null)
+                tray.ShowBalloonTip(10000, AppName, desktopRuleNotice, ToolTipIcon.Info);
 
             Application.ApplicationExit += delegate { SaveNow(); };
         }
@@ -214,20 +227,24 @@ namespace StayFocus
 
         public void ToggleNotes()
         {
-            bool anyVisible = false;
+            bool anyVisible = list != null && list.Visible;
             foreach (NoteForm note in notes) anyVisible |= note.Visible;
             if (anyVisible) HideNotes();
             else ShowNotes(true);
         }
 
-        /// <summary>Shows every note that is not archived.</summary>
-        /// <param name="activate">True when the user asked for the notes, so one of them takes the keyboard.</param>
+        /// <summary>Shows what is on the desktop: the notes list (unless turned off) and the notes the user left open.</summary>
+        /// <param name="activate">True when the user asked for the notes, so one window takes the keyboard.</param>
         public void ShowNotes(bool activate)
         {
-            List<NoteForm> onDesktop = notes.FindAll(delegate(NoteForm n) { return n.Data.Status != NoteStatus.Archive; });
-            if (onDesktop.Count == 0)
+            List<NoteForm> onDesktop = notes.FindAll(delegate(NoteForm n) { return n.Data.Open; });
+            bool withList = !data.ListHidden;
+            if (onDesktop.Count == 0 && !withList)
             {
-                if (activate) NewNote(null);
+                if (!activate) return;
+                // No note is open and there is no list. With no note at all, start one; otherwise show the board.
+                if (notes.Count == 0) NewNote(null);
+                else ShowBacklog();
                 return;
             }
 
@@ -237,14 +254,23 @@ namespace StayFocus
                 note.EnsureOnScreen();
                 if (!note.Visible) note.Show();
             }
+            if (withList) ShowList();
 
             if (activate)
             {
-                NoteForm target = lastActive != null && onDesktop.Contains(lastActive) ? lastActive : onDesktop[onDesktop.Count - 1];
-                target.Activate();
                 foreach (NoteForm note in onDesktop) note.RaiseToTop();
-                target.RaiseToTop();
-                target.FocusBody();
+                if (withList) list.RaiseToTop();
+                if (onDesktop.Count > 0)
+                {
+                    NoteForm target = lastActive != null && onDesktop.Contains(lastActive) ? lastActive : onDesktop[0];
+                    target.Activate();
+                    target.RaiseToTop();
+                    target.FocusBody();
+                }
+                else
+                {
+                    list.Activate();
+                }
             }
             ScheduleSave();
         }
@@ -253,13 +279,23 @@ namespace StayFocus
         {
             data.NotesVisible = false;
             foreach (NoteForm note in notes) note.Hide();
+            if (list != null) list.Hide();
             ScheduleSave();
         }
 
-        /// <summary>Shows one note and gives it the keyboard (used by the backlog and the search, works for archived notes too).</summary>
+        /// <summary>
+        /// Opens one note and gives it the keyboard (notes list, backlog, search). It stays open, also across
+        /// hide / show and restarts, until it is closed with its x.
+        /// </summary>
         public void OpenNote(NoteForm note)
         {
             if (!notes.Contains(note)) return; // deleted in the meantime
+            if (!note.Data.Open)
+            {
+                note.Data.Open = true;
+                RefreshBacklog(); // the list shows open notes in bold
+                ScheduleSave();
+            }
             note.EnsureOnScreen();
             if (!note.Visible) note.Show();
             note.Activate();
@@ -267,15 +303,27 @@ namespace StayFocus
             note.FocusBody();
         }
 
+        /// <summary>Closes one note's window. The note itself stays in the notes list and on the board.</summary>
+        public void CloseNote(NoteForm note)
+        {
+            note.Data.Open = false;
+            note.StopAlert();
+            note.Hide();
+            if (lastActive == note) lastActive = null;
+            RefreshBacklog();
+            ScheduleSave();
+        }
+
         public void NewNote(NoteForm near)
         {
+            // New notes go to the top of the list and start in To do.
             NoteData noteData = CreateNoteData(near);
-            data.Notes.Add(noteData);
+            data.Notes.Insert(0, noteData);
             NoteForm note = new NoteForm(this, noteData);
-            notes.Add(note);
-            lastActive = note;
-            ShowNotes(true);
+            notes.Insert(0, note);
+            ShowNotes(false);
             RefreshBacklog();
+            OpenNote(note);
         }
 
         public void SetStatus(NoteForm note, int status)
@@ -285,11 +333,10 @@ namespace StayFocus
             note.RefreshLook();
             if (NoteStatus.IsClosed(status)) ClearReminder(note); // a finished note must not remind any more
 
-            if (status == NoteStatus.Archive) note.Hide();
-            else if (data.NotesVisible && !note.Visible)
+            if (status == NoteStatus.Archive)
             {
-                note.EnsureOnScreen();
-                note.Show();
+                note.Data.Open = false; // archiving puts the note away
+                note.Hide();
             }
             RefreshBacklog();
             SaveNow();
@@ -380,15 +427,9 @@ namespace StayFocus
         {
             if (!data.Trash.Remove(note)) return;
             note.DeletedAt = null;
+            note.Open = false; // it comes back in the notes list, closed
             data.Notes.Add(note);
-            NoteForm form = new NoteForm(this, note);
-            notes.Add(form);
-            if (note.Status != NoteStatus.Archive)
-            {
-                form.EnsureOnScreen();
-                form.Show();
-                form.RaiseToTop();
-            }
+            notes.Add(new NoteForm(this, note));
             RefreshBacklog();
             SaveNow();
         }
@@ -661,12 +702,14 @@ namespace StayFocus
 
             foreach (NoteForm note in due)
             {
+                note.Data.Open = true; // a due note opens, and stays until it is closed
                 note.EnsureOnScreen();
                 note.RefreshReminder();
                 if (!note.Visible) note.Show(); // shown without taking the keyboard
                 note.StartAlert();
             }
             RefreshBacklog();
+            ScheduleSave(); // the due notes are now open
 
             balloonNote = due[due.Count - 1];
             string message = due.Count == 1 ? FirstLine(balloonNote.Data, 120) : due.Count + " reminders are due.";
@@ -754,6 +797,68 @@ namespace StayFocus
             SaveNow();
         }
 
+        // ----- notes list -----
+
+        void ShowList()
+        {
+            if (list == null)
+                list = new NotesListForm(this, new Rectangle(data.ListX, data.ListY, data.ListW, data.ListH), data.ListShowArchived);
+            list.Rebuild();
+            list.EnsureOnScreen();
+            if (!list.Visible) list.Show(); // shown without taking the keyboard
+        }
+
+        /// <summary>Turns the notes list on the desktop on or off (tray menu, or the list's own close button).</summary>
+        public void SetListOnDesktop(bool on)
+        {
+            data.ListHidden = !on;
+            if (on)
+            {
+                ShowNotes(true);
+            }
+            else
+            {
+                if (list != null) list.Hide();
+                if (!listHintShown)
+                {
+                    listHintShown = true; // once per session is enough
+                    tray.ShowBalloonTip(6000, AppName, "The notes list is hidden. To bring it back: right-click the tray icon and tick Notes list on the desktop.", ToolTipIcon.Info);
+                }
+            }
+            SaveNow();
+        }
+
+        public void ListMoved(Rectangle bounds)
+        {
+            data.ListX = bounds.X;
+            data.ListY = bounds.Y;
+            data.ListW = bounds.Width;
+            data.ListH = bounds.Height;
+            ScheduleSave();
+        }
+
+        public void ListShowArchivedChanged(bool show)
+        {
+            data.ListShowArchived = show;
+            ScheduleSave();
+        }
+
+        /// <summary>
+        /// Changes the user's order of the notes (the order inside each group of the list, of the cards in each board
+        /// column and of the search): puts the note just before or just after another one.
+        /// </summary>
+        public void MoveNote(NoteForm note, NoteForm anchor, bool after)
+        {
+            if (note == null || anchor == null || note == anchor || !notes.Contains(note) || !notes.Contains(anchor)) return;
+            notes.Remove(note);
+            data.Notes.Remove(note.Data);
+            int index = notes.IndexOf(anchor) + (after ? 1 : 0);
+            notes.Insert(index, note);
+            data.Notes.Insert(index, note.Data);
+            RefreshBacklog();
+            SaveNow();
+        }
+
         // ----- backlog board and search -----
 
         public void ShowBacklog()
@@ -783,10 +888,12 @@ namespace StayFocus
             ScheduleSave();
         }
 
+        /// <summary>Redraws the views that list the notes: the board and the notes list.</summary>
         void RefreshBacklog()
         {
             boardDirty = false;
             if (backlog != null && backlog.Visible) backlog.Rebuild();
+            if (list != null && list.Visible) list.Rebuild();
         }
 
         /// <summary>Opens the quick search window; pressing the shortcut again while it is in use closes it.</summary>
@@ -827,6 +934,7 @@ namespace StayFocus
             if (dark == Ui.Dark) return;
             Ui.SetDark(dark);
             foreach (NoteForm note in notes) note.ApplyTheme();
+            if (list != null) list.ApplyTheme();
             if (backlog != null) backlog.ApplyTheme();
             if (search != null && !search.IsDisposed) search.Close(); // reopens with the new colors
         }
@@ -986,6 +1094,8 @@ namespace StayFocus
                 theme.DropDownItems.Add(themeItems[i]);
             }
             menu.Items.Add(theme);
+            listItem = new ToolStripMenuItem("Notes list on the desktop", null, delegate { SetListOnDesktop(data.ListHidden); });
+            menu.Items.Add(listItem);
             startupItem = new ToolStripMenuItem("Start with Windows", null, delegate { SetStartWithWindows(!startupItem.Checked); });
             captureItem = new ToolStripMenuItem("Hide from screen capture", null, delegate { SetHideFromCapture(!data.HideFromCapture); });
             menu.Items.Add(startupItem);
@@ -996,6 +1106,7 @@ namespace StayFocus
             {
                 startupItem.Checked = StartsWithWindows();
                 captureItem.Checked = data.HideFromCapture;
+                listItem.Checked = !data.ListHidden;
                 trashItem.Text = data.Trash.Count == 0 ? "Trash..." : "Trash (" + data.Trash.Count + ")...";
                 for (int i = 0; i < themeItems.Length; i++) themeItems[i].Checked = i == data.Theme;
             };
@@ -1053,6 +1164,7 @@ namespace StayFocus
             tray.Visible = false;
             if (search != null && !search.IsDisposed) search.Close();
             foreach (NoteForm note in notes.ToArray()) note.CloseForReal();
+            if (list != null) list.CloseForReal();
             if (backlog != null) backlog.CloseForReal();
             tray.Dispose();
             window.DestroyHandle();

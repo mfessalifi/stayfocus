@@ -54,6 +54,7 @@ namespace StayFocus
         const string GlyphChecklist = "";
 
         const string GlyphBell = "";
+        const string GlyphClose = "\uE8BB";
 
         public readonly NoteData Data;
 
@@ -94,7 +95,7 @@ namespace StayFocus
             MinimizeBox = false;
             StartPosition = FormStartPosition.Manual;
             Text = "StayFocus note";
-            MinimumSize = new Size(Ui.S(260), Ui.S(120));
+            MinimumSize = new Size(Ui.S(264), Ui.S(120));
             SetStyle(ControlStyles.ResizeRedraw | ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint, true);
             // Upper limit too: a damaged or tampered notes file must not produce a note that covers the screen.
             MaximumSize = new Size(Ui.S(1600), Ui.S(1600));
@@ -111,12 +112,13 @@ namespace StayFocus
             header.MouseDown += OnHeaderMouseDown;
             Controls.Add(header);
 
-            int cell = Ui.S(27); // width of one toolbar button; seven of them plus the status fit the minimum width
+            int cell = Ui.S(24); // width of one toolbar button; eight of them plus the status fit the minimum width
             AddButton(GlyphAdd, iconFont, "New note", 0, cell, AnchorStyles.Left, delegate { this.app.NewNote(this); });
             statusButton = AddButton("", statusFont, "Change status", cell, Ui.S(70), AnchorStyles.Left, null);
             statusButton.Click += delegate { ShowStatusMenu(); };
-            AddButton(GlyphDelete, iconFont, "Delete (goes to the trash)", width - cell, cell, AnchorStyles.Right,
-                delegate { this.app.DeleteNote(this); });
+            // Right to left. The bin is kept away from the x so that closing a note is not one slip from deleting it.
+            AddButton(GlyphClose, iconFont, "Close (the note stays in the notes list)", width - cell, cell, AnchorStyles.Right,
+                delegate { this.app.CloseNote(this); });
             pinButton = AddButton(GlyphPin, iconFont, "", width - 2 * cell, cell, AnchorStyles.Right, delegate { TogglePinned(); });
             Label colorButton = AddButton(GlyphColor, iconFont, "Change color", width - 3 * cell, cell, AnchorStyles.Right, null);
             colorButton.Click += delegate { ShowColorMenu(colorButton); };
@@ -126,6 +128,8 @@ namespace StayFocus
             tagButton.Click += delegate { ShowTagMenu(tagButton); };
             AddButton(GlyphChecklist, iconFont, "Checklist: add or remove check boxes (Ctrl+L)", width - 6 * cell, cell,
                 AnchorStyles.Right, delegate { ToggleChecklist(); });
+            AddButton(GlyphDelete, iconFont, "Delete (goes to the trash)", width - 7 * cell, cell, AnchorStyles.Right,
+                delegate { this.app.DeleteNote(this); });
 
             int pad = Ui.S(10);
             int top = bar + Ui.S(8);
@@ -283,11 +287,11 @@ namespace StayFocus
 
         protected override void OnFormClosing(FormClosingEventArgs e)
         {
-            // Alt+F4 on a note hides the notes; only the delete button removes one.
+            // Alt+F4 on a note closes it like its x: it stays in the notes list. Only the bin removes a note.
             if (!closingForReal && !app.Exiting && e.CloseReason == CloseReason.UserClosing)
             {
                 e.Cancel = true;
-                app.HideNotes();
+                app.CloseNote(this);
             }
             base.OnFormClosing(e);
         }
@@ -648,7 +652,7 @@ namespace StayFocus
                 for (int i = 0; i < NoteStatus.Names.Length; i++)
                 {
                     int status = i;
-                    string label = i == NoteStatus.Archive ? "Archive (hide from desktop)" : NoteStatus.Names[i];
+                    string label = i == NoteStatus.Archive ? "Archive (closes the note)" : NoteStatus.Names[i];
                     statusMenu.Items.Add(new ToolStripMenuItem(label, null, delegate { app.SetStatus(this, status); }));
                 }
                 statusMenu.Items.Add(new ToolStripSeparator());

@@ -8,7 +8,10 @@ using System.Text;
 
 namespace StayFocus
 {
-    /// <summary>Where a note is in the backlog. Archived notes are kept but not shown on the desktop.</summary>
+    /// <summary>
+    /// Where a note is in the backlog. The status orders the notes list (Doing first) and places the card on the
+    /// board; it does not decide what is on the desktop, except that archiving a note also closes it.
+    /// </summary>
     static class NoteStatus
     {
         public const int ToDo = 0;
@@ -47,6 +50,12 @@ namespace StayFocus
         /// <summary>When to remind, local time as "yyyy-MM-dd HH:mm". Absent when the note has no reminder.</summary>
         [DataMember(EmitDefaultValue = false)] public string RemindAt;
 
+        /// <summary>
+        /// True while the note's own window is open on the desktop. Notes start closed: they are opened from the
+        /// notes list (or the board, the search, a reminder) and closed with the x on the note.
+        /// </summary>
+        [DataMember(EmitDefaultValue = false)] public bool Open;
+
         /// <summary>When the note was moved to the trash (same format). Only set for notes in the trash.</summary>
         [DataMember(EmitDefaultValue = false)] public string DeletedAt;
     }
@@ -60,12 +69,21 @@ namespace StayFocus
         [DataMember] public string SearchHotkey;
         [DataMember] public bool NotesVisible;
         [DataMember] public bool HideFromCapture;
+        /// <summary>Set once the user has been told that notes now open from the notes list (new in 1.2).</summary>
+        [DataMember] public bool DesktopRuleShown;
         /// <summary>0 = same as Windows, 1 = light, 2 = dark.</summary>
         [DataMember] public int Theme;
         [DataMember] public int BoardX;
         [DataMember] public int BoardY;
         [DataMember] public int BoardW;
         [DataMember] public int BoardH;
+        /// <summary>The notes list on the desktop: turned off by the user, where it is, whether it lists archived notes.</summary>
+        [DataMember] public bool ListHidden;
+        [DataMember] public int ListX;
+        [DataMember] public int ListY;
+        [DataMember] public int ListW;
+        [DataMember] public int ListH;
+        [DataMember] public bool ListShowArchived;
         [DataMember] public List<NoteData> Notes;
         /// <summary>Deleted notes, newest first. Each is removed for good after Store.TrashDays days.</summary>
         [DataMember] public List<NoteData> Trash;

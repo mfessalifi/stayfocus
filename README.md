@@ -2,9 +2,10 @@
 
 Sticky notes for the Windows desktop that appear and disappear with one keyboard shortcut, with a backlog board and tags to keep track of what you are doing.
 
-![Three notes: to do, doing and done](docs/notes.png)
+![Three notes with a reminder, a checklist and tags](docs/notes.png)
 
-- **One shortcut to show or hide every note** — `Ctrl+Alt+N`
+- **One shortcut to show or hide your notes** — `Ctrl+Alt+N`
+- **Notes list** — every note in one small window on the desktop; click a line to open a note, close it when you are done with it
 - **Backlog board** — all notes in four columns: To do, Doing, Done, Archive
 - **Checklists** — turn the lines of a note into check boxes and tick them off
 - **Tags** — label notes, filter the board by tag
@@ -39,9 +40,11 @@ To start it automatically when you sign in, right-click the tray icon and tick *
 
 | Action | How |
 |---|---|
-| Show / hide all notes | `Ctrl+Alt+N`, or click the tray icon |
+| Show / hide the notes list and your open notes | `Ctrl+Alt+N`, or click the tray icon |
 | New note | `Ctrl+Alt+Shift+N`, or the `+` on any note |
 | Open the backlog board | `Ctrl+Alt+B` |
+| Open a note | click its line in the [notes list](#notes-list) |
+| Close a note | the `x` on the note; it stays in the list |
 | Move a note | drag its top bar |
 | Resize a note | drag an edge or the bottom-right corner |
 | Change status | the `To do ▾` button on the note, or drag its card to another column on the board |
@@ -49,16 +52,34 @@ To start it automatically when you sign in, right-click the tray icon and tick *
 | Tags | the tag button on the note, or right-click a card on the board |
 | Search your notes | `Ctrl+Alt+F` — see [Quick search](#quick-search) |
 | Reminder | the bell button on the note, or right-click a card on the board — see [Reminders](#reminders) |
-| Color, always on top | the buttons on the right of the note's top bar |
+| Color, always on top | the palette and pin buttons on the note |
 | Delete | the bin button on the note; the note goes to the [trash](#trash-and-backups) |
 
 Notes save automatically as you type.
 
+### Notes list
+
+A small window on the desktop lists every note on one line each: its color, its first line, a clock if it has a reminder, and its status. It is what you see when you show your notes; a note's own window only opens when you ask for it.
+
+Notes in **Doing** come first, then **To do**, then **Done**. The line of a note that is open is in bold.
+
+| Action | How |
+|---|---|
+| Open a note | click its line |
+| Close a note | the `x` on the note, or right-click its line → Close |
+| Change the order inside a group | drag a line up or down, or `Alt+Up` / `Alt+Down`, or right-click → Move up / down / to the top |
+| Change status, tags, reminder; delete | right-click a line |
+| New note, open the board | the `+` and board buttons at the top of the list |
+| Show archived notes | the link at the bottom of the list |
+| Move or resize the list | drag its top bar; drag an edge |
+
+A note you opened stays open, also after hiding and showing your notes or restarting the app, until you close it. The order you set is also the order of the cards in each column of the board and of the results in the search. New notes go to the top of To do.
+
+The `x` on the list itself hides the list; tick **Notes list on the desktop** in the tray menu to bring it back. Without the list, the show / hide shortcut opens the board when no note is open.
+
 ### Status
 
-- **To do / Doing** — normal notes on your desktop.
-- **Done** — stays on the desktop with its text struck through.
-- **Archive** — leaves the desktop and is kept on the board only. Move it to another column to bring it back.
+A note is in **To do** (where a new note starts), **Doing**, **Done** (its text is struck through) or **Archive**. The status decides where the note sits in the notes list and in which column of the board. Archiving a note also closes it, and archived notes are left out of the list unless you ask for them.
 
 ### Checklists
 
@@ -82,7 +103,7 @@ A tag is one word (letters, digits and `- _ . / +`, up to 24 characters); a note
 
 Click the bell on a note and choose a time: in 15 minutes, in 1 hour, tomorrow at 09:00, next Monday, or any day and time. The time is shown at the bottom of the note and on its card.
 
-When the time comes, the note appears on top of your other windows (even if notes are hidden), its top bar blinks for a few seconds, and the tray shows a message. The reminder then reads **Due** in red until you click it and either pick a later time or remove it. A reminder that came due while the PC was off is shown the next time the app starts.
+When the time comes, the note appears on top of your other windows (even if notes are hidden or the note is closed), its top bar blinks for a few seconds, and the tray shows a message. The reminder then reads **Due** in red until you click it and either pick a later time or remove it. A reminder that came due while the PC was off is shown the next time the app starts.
 
 Reminders are for open notes only: moving a note to **Done** or **Archive** removes its reminder.
 
@@ -102,6 +123,7 @@ Right-click the tray icon for:
 - **Search notes**, **Trash...**, **Backups...** — see above.
 - **Shortcuts...** — change the four keyboard shortcuts (each needs two of Ctrl / Alt / Shift plus a key).
 - **Theme** — Same as Windows (the default), Light or Dark.
+- **Notes list on the desktop** — show or hide the [notes list](#notes-list).
 - **Start with Windows**
 - **Hide from screen capture** — notes and the board stay visible to you but do not appear in screenshots, recordings or screen sharing.
 - **Exit**

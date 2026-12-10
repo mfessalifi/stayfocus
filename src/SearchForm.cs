@@ -171,7 +171,7 @@ namespace StayFocus
             terms = input.Text.Split(new char[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
             matches.Clear();
             List<NoteForm> others = new List<NoteForm>();
-            for (int i = app.Notes.Count - 1; i >= 0; i--) // newest first
+            for (int i = 0; i < app.Notes.Count; i++) // in the user's own order, as in the notes list
             {
                 NoteForm note = app.Notes[i];
                 int rank = Rank(note.Data, terms);
@@ -216,7 +216,7 @@ namespace StayFocus
             return allInTitle ? 2 : 1;
         }
 
-        static string FirstLine(string text)
+        public static string FirstLine(string text)
         {
             text = text.TrimStart();
             int end = text.IndexOfAny(new char[] { '\r', '\n' });
