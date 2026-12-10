@@ -2,7 +2,7 @@
 
 Sticky notes for the Windows desktop that appear and disappear with one keyboard shortcut, with a backlog board and tags to keep track of what you are doing.
 
-![Three notes with a reminder, a checklist and tags](docs/notes.png)
+![The notes list next to two open notes: one with a reminder and tags, one with a checklist](docs/notes.png)
 
 - **One shortcut to show or hide your notes** — `Ctrl+Alt+N`
 - **Notes list** — every note in one small window on the desktop; click a line to open a note, close it when you are done with it
@@ -18,7 +18,7 @@ Sticky notes for the Windows desktop that appear and disappear with one keyboard
 
 ![The backlog board](docs/backlog.png)
 
-![The same notes in the dark theme](docs/dark.png)
+![The notes list and the same two notes in the dark theme](docs/dark.png)
 
 ## Install
 
